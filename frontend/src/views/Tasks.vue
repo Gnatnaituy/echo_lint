@@ -212,7 +212,7 @@ import {
 } from '../constants'
 import { useI18n } from '../i18n'
 import { nowText as formatNowText } from '../utils/dateRange'
-import { taskAttemptsText } from '../utils/tasks'
+import { taskAttemptsText, taskErrorMessage } from '../utils/tasks'
 import { Microphone, Operation, WarningFilled } from '../components/icons.js'
 
 const { t } = useI18n()
@@ -251,14 +251,18 @@ const hasTrace = computed(() => rows.value.some((row) => !!row.traceId))
 
 /**
  * 403 / 404 给出可读降级文案（列表接口 silent，不弹全局错误）。
- * action404=true 时保留后端 message：重试接口的 404 表示任务/录音已不存在，
- * 不是后端缺少接口，不能套用「请确认后端版本」。
+ * 分支逻辑在 utils/tasks.js 的 taskErrorMessage（有单测）；此处只注入 i18n 文案。
  */
-function taskErrorMessage(err, fallback = t('tasks.loadFailed'), { action404 = false } = {}) {
-  const status = err?.status
-  if (status === 403) return t('tasks.forbidden')
-  if (status === 404 && !action404) return t('tasks.notAvailable')
-  return err?.message || fallback
+function taskErrorText(err, fallbackKey, { action404 = false } = {}) {
+  return taskErrorMessage(
+    err,
+    {
+      fallback: t(fallbackKey),
+      forbidden: t('tasks.forbidden'),
+      notAvailable: t('tasks.notAvailable')
+    },
+    { action404 }
+  )
 }
 
 function currentParams() {
@@ -301,11 +305,11 @@ async function load(options = {}) {
   } catch (e) {
     if (background) {
       // 自动刷新失败：保留已加载数据，仅在头部提示，避免每 5 秒清空列表
-      backgroundError.value = taskErrorMessage(e, t('tasks.backgroundFailed'))
+      backgroundError.value = taskErrorText(e, 'tasks.backgroundFailed')
     } else {
       rows.value = []
       total.value = 0
-      error.value = taskErrorMessage(e)
+      error.value = taskErrorText(e, 'tasks.loadFailed')
     }
   } finally {
     inflight = false
@@ -350,7 +354,7 @@ async function retry(row) {
   } catch (e) {
     // 请求层已 silent：409（非失败任务）/403/404 等在此统一提示；
     // 404 走 action404 分支，回显后端「录音不存在」而不是误报后端版本缺失
-    ElMessage.error(taskErrorMessage(e, t('tasks.retryFailed'), { action404: true }))
+    ElMessage.error(taskErrorText(e, 'tasks.retryFailed', { action404: true }))
   } finally {
     retryingId.value = null
   }

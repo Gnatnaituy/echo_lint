@@ -78,3 +78,20 @@ export function taskAttemptsText(task) {
   const maxAttempts = toNumber(task?.maxAttempts) ?? 0
   return maxAttempts > 0 ? `${attempts} / ${maxAttempts}` : `${attempts}`
 }
+
+/**
+ * 403/404 降级文案（分支逻辑；i18n 文案由调用方以 texts 注入）：
+ * - 403 -> texts.forbidden；404（非 action，列表加载）-> texts.notAvailable（后端缺接口降级提示）
+ * - action404（重试等 action 的 404）-> 透传后端 message（如「录音不存在: 1017」），缺失回退 texts.fallback
+ * - 其余 -> 优先后端 message，缺失回退 texts.fallback
+ */
+export function taskErrorMessage(
+  err,
+  { fallback = '', forbidden = '', notAvailable = '' } = {},
+  { action404 = false } = {}
+) {
+  const status = err?.status
+  if (status === 403) return forbidden
+  if (status === 404 && !action404) return notAvailable
+  return err?.message || fallback
+}

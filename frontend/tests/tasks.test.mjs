@@ -16,7 +16,8 @@ import {
   normalizeRetryResult,
   normalizeTask,
   normalizeTaskPage,
-  taskAttemptsText
+  taskAttemptsText,
+  taskErrorMessage
 } from '../src/utils/tasks.js'
 
 test('任务：契约字段完整归一化', () => {
@@ -174,4 +175,30 @@ test('审计动作：TASK_RETRY 有中文文案并进入筛选选项', () => {
   assert.equal(auditActionLabel('TASK_RETRY'), '重试任务')
   assert.equal(AUDIT_ACTION_META.TASK_RETRY.type, 'warning')
   assert.ok(AUDIT_ACTION_OPTIONS.some((opt) => opt.value === 'TASK_RETRY'))
+})
+
+test('任务错误文案：403/404 降级与 action404 透传后端 message', () => {
+  const texts = {
+    fallback: '任务加载失败',
+    forbidden: '没有查看任务的权限',
+    notAvailable: '后端尚未提供任务队列接口，请确认后端版本'
+  }
+  // 403 恒定降级，不吃后端 message
+  assert.equal(taskErrorMessage({ status: 403, message: 'x' }, texts), texts.forbidden)
+  // 列表 404：按「后端缺接口」降级，即使后端给了 message
+  assert.equal(
+    taskErrorMessage({ status: 404, message: '录音不存在: 1017' }, texts),
+    texts.notAvailable
+  )
+  // 重试 404：任务/录音已不存在，透传后端 message 而非误报后端缺接口
+  assert.equal(
+    taskErrorMessage({ status: 404, message: '录音不存在: 1017' }, texts, { action404: true }),
+    '录音不存在: 1017'
+  )
+  // 重试 404 但后端无 message（裸 404）：回退调用方 fallback
+  assert.equal(taskErrorMessage({ status: 404 }, texts, { action404: true }), texts.fallback)
+  // 其余状态优先后端 message，缺失回退
+  assert.equal(taskErrorMessage({ status: 500, message: 'boom' }, texts), 'boom')
+  assert.equal(taskErrorMessage({ status: 500 }, texts), texts.fallback)
+  assert.equal(taskErrorMessage(null, texts), texts.fallback)
 })
