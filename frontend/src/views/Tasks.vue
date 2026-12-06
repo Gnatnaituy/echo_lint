@@ -249,11 +249,15 @@ const hasRetryable = computed(() =>
 /** 当前页有带 traceId 的任务时也渲染操作列：链路深链是成功任务的主要操作 */
 const hasTrace = computed(() => rows.value.some((row) => !!row.traceId))
 
-/** 403 / 404 给出可读降级文案（列表接口 silent，不弹全局错误） */
-function taskErrorMessage(err, fallback = t('tasks.loadFailed')) {
+/**
+ * 403 / 404 给出可读降级文案（列表接口 silent，不弹全局错误）。
+ * action404=true 时保留后端 message：重试接口的 404 表示任务/录音已不存在，
+ * 不是后端缺少接口，不能套用「请确认后端版本」。
+ */
+function taskErrorMessage(err, fallback = t('tasks.loadFailed'), { action404 = false } = {}) {
   const status = err?.status
   if (status === 403) return t('tasks.forbidden')
-  if (status === 404) return t('tasks.notAvailable')
+  if (status === 404 && !action404) return t('tasks.notAvailable')
   return err?.message || fallback
 }
 
@@ -344,8 +348,9 @@ async function retry(row) {
     ElMessage.success(t('tasks.retried', { id: row.id }))
     await load({ background: true })
   } catch (e) {
-    // 请求层已 silent：409（非失败任务）/403/404 等在此统一提示
-    ElMessage.error(taskErrorMessage(e, t('tasks.retryFailed')))
+    // 请求层已 silent：409（非失败任务）/403/404 等在此统一提示；
+    // 404 走 action404 分支，回显后端「录音不存在」而不是误报后端版本缺失
+    ElMessage.error(taskErrorMessage(e, t('tasks.retryFailed'), { action404: true }))
   } finally {
     retryingId.value = null
   }
