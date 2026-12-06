@@ -72,7 +72,7 @@ class RecordingDeleteCascadeTest {
         Path audio = tempDir.resolve("stored.mp3");
         Files.write(audio, new byte[] {'I', 'D', '3'});
 
-        when(recordingRepository.findById(11L)).thenReturn(Optional.of(recording));
+        when(recordingRepository.findWithLockById(11L)).thenReturn(Optional.of(recording));
         when(pipelineLogRepository.findByRecordingIdOrderByCreatedAtAscIdAsc(11L))
                 .thenReturn(List.of());
 
@@ -92,7 +92,7 @@ class RecordingDeleteCascadeTest {
         recording.setId(12L);
         recording.setFileName("call.mp3");
         recording.setStatus(RecordingStatus.AI_CHECKING);
-        when(recordingRepository.findById(12L)).thenReturn(Optional.of(recording));
+        when(recordingRepository.findWithLockById(12L)).thenReturn(Optional.of(recording));
         when(pipelineTaskService.isRunning(12L)).thenReturn(true);
 
         BizException e =
