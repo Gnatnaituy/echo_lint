@@ -323,3 +323,16 @@
 | 改动摘要 | 移除 `.page` 的 `max-width:1560px` + `margin:0 auto`；宽屏（>1560px）下内容铺满画布，两侧仅剩 shell-content 的 16px 页边距（与窄屏一致），消除大屏两侧大片空白边带 |
 | 验证 | 本地 compose 2560px 宽视口实测：`.page` computed max-width `none` / margin `0`，页面宽 2292 = 内容区 2324 − 2×16，两侧间距各 16px；服务器内部 `curl --resolve ravooo.cn:443:127.0.0.1 https://ravooo.cn/` → 200，线上 CSS `index-8hKxUMfH.css` 的 `.page` 规则仅剩入场动画、`max-width:1560px` 零匹配；backend / postgres 本次均未重启（backend up 3h、postgres up 6d） |
 | 注意 | frontend 容器在服务器 compose 中未定义 healthcheck（`State.Health: null`），`docker compose ps` 永远不显示 `(healthy)`——验收以容器 Up + 静态资源 200 为准，勿等 healthy 标记 |
+
+### 2026-11-26 15:27 语料弹窗误触提交 + 任务队列孤儿任务修复上线
+
+| 项 | 值 |
+|---|---|
+| 代码版本 | `main` @ `fe284c2` + 当时**未提交工作区变更**（前端 Corpus/Dictionary/Tasks，后端录音删除级联清理任务）；该批次随后入库为 `8e810ab`（后端级联）/ `306ac43` + `387baa0`（前端），另有审查后加固 `8397f48`（删除行锁防孤儿任务）与 `7acea21`（错误文案抽 utils + 单测）**未随本次部署上线** |
+| 部署时间 | 2026-11-26 15:27–15:30（Asia/Shanghai）；backend/frontend 镜像重建并重启 backend（约 14s 启动），postgres/jaeger 未重启 |
+| 变更范围 | backend `app.jar`（`RecordingService.delete` 级联删除 `pipeline_tasks`，新增 `PipelineTaskService.deleteForRecording` + repository 派生删除）；frontend `dist`（入口 `index-DH_5m0h-.js`，样式 `index-8hKxUMfH.css`）；compose / nginx.conf 未改动 |
+| 改动摘要 | ① 语料新增弹窗中「违规样本/合规样本」「违规类型」原生按钮补 `type="button"` + `el-form @submit.prevent`，修复点击选项触发原生表单提交、整页刷新导致弹窗消失；敏感词库严重级别 chips 同类修复；② 任务队列重试 404 保留后端 message（如「录音不存在: 1017」），不再误报「后端未提供接口/请确认后端版本」；③ 删除录音时一并删除其任务，杜绝指向已删录音的孤儿任务 |
+| 数据清理 | 生产库存在 9 条历史孤儿任务（指向已删除录音 1010–1018，含截图中的 task 20 / recording 1017）；清理前整表快照 `backups/deploy-taskfix-20261126-152734/orphan-tasks-all.csv`，`DELETE 9` 后剩余 10 条（均指向现存录音） |
+| 回滚点 | `backups/deploy-taskfix-20261126-152734/`（旧 `app.jar`、`frontend-dist`、`docker-compose.yml`、孤儿任务 CSV）+ 镜像 `echolint-backend:rollback-20261126-152734`、`echolint-frontend:rollback-20261126-152734`；服务器 `backend/app.jar.old`、`frontend/dist.old` 就地保留 |
+| 验证 | 本地：backend 全量 `mvn test` 通过（含新增 `deleteForRecording` / 删除级联断言）、frontend 213 tests / prettier / eslint（仅 2 条既有 warning）/ build 全绿；线上：backend healthy restarts=0、frontend Up，公网 `/` 200 + 入口 `index-DH_5m0h-.js` 200，Corpus/Dictionary/Tasks 分块均 200 且 Tasks 分块含 `action404` 分支；管理员登录 200、`/api/tasks` 200；`POST /api/tasks/20/retry` 返回 `404 {"message":"录音不存在: 1017"}`（新文案链路生效），清理后该任务已不存在 |
+| 注意 | backend 重启使部署前所有会话失效，用户需重新登录；frontend 容器仍无 healthcheck，验收以容器 Up + 静态资源 200 为准；孤儿任务清理为一次性数据订正，代码修复保证此后删除录音不再产生同类残留 |
