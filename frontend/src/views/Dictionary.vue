@@ -399,7 +399,8 @@
       :title="editing ? t('dictionary.dialog.editTitle') : t('dictionary.dialog.createTitle')"
       width="470px"
     >
-      <el-form :model="form" label-width="82px">
+      <!-- @submit.prevent：原生 button 默认 type=submit，避免点选项触发整页提交把弹窗刷没 -->
+      <el-form :model="form" label-width="82px" @submit.prevent>
         <el-form-item :label="t('dictionary.table.word')">
           <el-input v-model="form.word" :placeholder="t('dictionary.form.wordPlaceholder')" />
           <div class="norm-hint">
@@ -423,6 +424,7 @@
             <button
               v-for="(meta, code) in SEVERITY_META"
               :key="code"
+              type="button"
               class="type-chip"
               :class="{ on: form.severity === code }"
               @click="form.severity = code"

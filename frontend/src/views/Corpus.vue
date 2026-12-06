@@ -176,10 +176,12 @@
 
     <!-- 新增 -->
     <el-dialog v-model="dialogVisible" :title="t('corpus.dialog.createTitle')" width="560px">
-      <el-form :model="form" label-width="82px">
+      <!-- @submit.prevent：原生 button 默认 type=submit，避免点选项触发整页提交把弹窗刷没 -->
+      <el-form :model="form" label-width="82px" @submit.prevent>
         <el-form-item :label="t('corpus.table.label')">
           <div class="seg">
             <button
+              type="button"
               class="seg-item"
               :class="{ on: form.label === 'VIOLATION' }"
               @click="form.label = 'VIOLATION'"
@@ -187,6 +189,7 @@
               {{ t('corpus.kpi.violation') }}
             </button>
             <button
+              type="button"
               class="seg-item"
               :class="{ on: form.label === 'COMPLIANT' }"
               @click="form.label = 'COMPLIANT'"
@@ -200,6 +203,7 @@
             <button
               v-for="(label, code) in VIOLATION_TYPES"
               :key="code"
+              type="button"
               class="type-chip"
               :class="{ on: form.violationType === code }"
               @click="form.violationType = code"
