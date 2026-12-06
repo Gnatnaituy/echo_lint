@@ -299,6 +299,12 @@ public class PipelineTaskService {
                 recordingId, List.of(TaskStatus.RUNNING));
     }
 
+    /** 录音删除时清理其全部任务，避免遗留指向不存在录音的孤儿任务（重试必然 404） */
+    @Transactional
+    public void deleteForRecording(Long recordingId) {
+        taskRepository.deleteByRecordingId(recordingId);
+    }
+
     /** 任务分页（含录音文件名） */
     @Transactional(readOnly = true)
     public Page<PipelineTaskView> query(TaskStatus status, Long recordingId, Pageable pageable) {

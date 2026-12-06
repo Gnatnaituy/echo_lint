@@ -23,6 +23,9 @@ public interface PipelineTaskRepository
     /** 启动恢复/重试判断：该录音是否存在活动任务 */
     boolean existsByRecordingIdAndStatusIn(Long recordingId, Collection<TaskStatus> statuses);
 
+    /** 录音删除时级联清理其任务：录音不存在后任务永远无法执行，重试也只会 404 */
+    void deleteByRecordingId(Long recordingId);
+
     /** 业务指标（P2-31）：按状态统计任务数（Actuator/Micrometer Gauge 用） */
     long countByStatus(TaskStatus status);
 

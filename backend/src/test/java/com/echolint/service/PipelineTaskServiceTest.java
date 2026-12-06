@@ -441,6 +441,13 @@ class PipelineTaskServiceTest {
     }
 
     @Test
+    void deleteForRecordingClearsAllTasks() {
+        service.deleteForRecording(RECORDING_ID);
+
+        verify(taskRepository).deleteByRecordingId(RECORDING_ID);
+    }
+
+    @Test
     void parseStatusIsCaseInsensitiveAndRejectsUnknownValues() {
         assertNull(PipelineTaskService.parseStatus(null));
         assertNull(PipelineTaskService.parseStatus("  "));

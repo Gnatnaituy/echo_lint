@@ -319,6 +319,8 @@ public class RecordingService {
         if (pipelineTaskService.isRunning(id)) {
             throw new BizException("该录音正在处理中，请等待处理完成后再删除", HttpStatus.CONFLICT);
         }
+        // 任务属于录音的运行态派生物：录音删除后任务无法执行、重试只会 404，一并清理
+        pipelineTaskService.deleteForRecording(id);
         pipelineLogRepository.deleteAll(
                 pipelineLogRepository.findByRecordingIdOrderByCreatedAtAscIdAsc(id));
         aiInvocationService.deleteByRecording(id);
